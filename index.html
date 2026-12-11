@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily tools dashboard</title>
+<meta name="claude:search" content="A personal dashboard for a one-tool-a-day building habit. It lists every small tool built with status, links and search, shows a month calendar of which tool was built on which day with a build streak, and keeps an ideas backlog with votes and a launch checklist per tool. Dark navy logbook look with colour-coded day cells, like a habit tracker or contribution heatmap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a maker's logbook, crisp and encouraging, numbers first.
+   IDEA: a weather-style build map: each day a colour-coded cell, the streak as the forecast.
+   PICTURE: the month calendar of build days, large, with the streak figure beside it.
+   COLOUR and TYPE: navy ground, cool-to-hot scale (blue idea, teal building, yellow launched, red today), Red Hat Display + Text.
+   LAYOUT: header band with streak and counts, tab row, then the working view full width; stacks below 600px. */
+:root{color-scheme:dark;--bg:#0b1433;--bg2:#121d45;--bg3:#1a2758;--ink:#eef1ff;--mute:#a7b0d8;--line:#2a3870;
+--idea:#3b4fd8;--build:#4fc1c6;--launch:#f7e463;--hot:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.05;text-wrap:balance}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:linear-gradient(180deg,#101b47,var(--bg));padding-bottom:12px}
+.top{display:flex;flex-wrap:wrap;gap:20px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+.sub{color:var(--mute);margin:6px 0 0}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:96px}
+.stat b{display:block;font:800 clamp(26px,4vw,34px)/1 "Red Hat Display";white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.hot b{color:var(--launch)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:22px}
+nav button,.btn{font:600 15px "Red Hat Text";min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri{background:var(--build);color:#062026;border-color:var(--build)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--launch);outline-offset:2px}
+section[hidden]{display:none}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+input,select,textarea{font:16px "Red Hat Text";min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--ink)}
+.bar input{flex:1 1 220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:20px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute)}
+.pill{font:700 12px "Red Hat Text";padding:3px 10px;border-radius:999px;color:#0b1433;white-space:nowrap}
+.s-idea{background:var(--idea);color:#fff}.s-building{background:var(--build)}.s-launched{background:var(--launch)}
+.ex{border-style:dashed}
+.links{display:flex;gap:12px;flex-wrap:wrap;font-size:14px}
+.links a{color:var(--build)}
+.prog{height:6px;background:var(--bg3);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--launch)}
+details summary{cursor:pointer;font-size:14px;color:var(--mute);min-height:32px;display:flex;align-items:center}
+.chk label{display:flex;gap:10px;align-items:center;font-size:14px;padding:4px 0}
+.chk input{min-height:auto;width:20px;height:20px}
+.empty{color:var(--mute);padding:30px 0;text-align:center}
+.cal{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.calhead h2{font-size:28px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dow{font-size:13px;color:var(--mute);text-align:center}
+.day{aspect-ratio:1;border-radius:10px;background:var(--bg2);border:1px solid var(--line);color:var(--ink);font:600 14px "Red Hat Text";padding:6px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;position:relative}
+.day.out{visibility:hidden}
+.day.today{box-shadow:inset 0 0 0 2px var(--hot)}
+.day.sel{outline:3px solid var(--ink);outline-offset:1px}
+.day.has-idea{background:var(--idea)}.day.has-building{background:var(--build);color:#062026}.day.has-launched{background:var(--launch);color:#0b1433}
+.day small{font-size:11px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:12px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h3{font-size:22px;margin-bottom:10px}
+.big{font:800 clamp(56px,9vw,88px)/1 "Red Hat Display";color:var(--launch)}
+.idea-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.vote{display:flex;flex-direction:column;align-items:center;font:800 18px "Red Hat Display"}
+.vote button{min-height:36px;min-width:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg3);color:var(--ink);cursor:pointer}
+.idea-row .x{background:none;border:0;color:var(--mute);min-height:44px;min-width:44px;cursor:pointer;font-size:14px}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:16px}
+.gen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.gen label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+pre{background:#060c22;border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto;font-size:13px;white-space:pre}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:800px){.cal{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.day small{display:none}.day{font-size:13px;padding:4px}form.add{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.day{transition:transform .15s}.day:hover{transform:translateY(-2px)}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div><h1>One tool a day</h1><p class="sub">Every small tool I build, the day I built it, and what comes next.</p></div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-v="tools">Tools</button>
+    <button role="tab" data-v="calendar">Calendar</button>
+    <button role="tab" data-v="ideas">Ideas</button>
+    <button role="tab" data-v="add">Log today</button>
+  </nav>
+</div></header>
+
+<main class="band" style="padding-top:12px"><div class="wrap">
+<section id="v-tools">
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search tools, descriptions, tags" aria-label="Search">
+    <select id="fs" aria-label="Status filter"><option value="">All statuses</option><option value="idea">Idea</option><option value="building">Building</option><option value="launched">Launched</option></select>
+  </div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section id="v-calendar" hidden>
+  <div class="cal">
+    <div>
+      <div class="calhead"><button class="btn" id="prev" aria-label="Previous month">‹</button><h2 id="mlabel"></h2><button class="btn" id="next" aria-label="Next month">›</button></div>
+      <div class="days" id="days"></div>
+      <div class="legend"><span><i style="background:var(--idea)"></i>Idea</span><span><i style="background:var(--build)"></i>Building</span><span><i style="background:var(--launch)"></i>Launched</span><span><i style="box-shadow:inset 0 0 0 2px var(--hot)"></i>Today</span></div>
+    </div>
+    <div style="display:grid;gap:14px;align-content:start">
+      <div class="panel"><div class="note">Current streak</div><div class="big" id="streak">0</div><div class="note" id="streaknote"></div></div>
+      <div class="panel"><h3 id="dlabel">Pick a day</h3><div id="dlist" class="note">Tap a day to see what you built.</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-ideas" hidden>
+  <form class="add" id="ideaform"><input id="ideain" placeholder="A problem I hit today…" aria-label="New idea" required><button class="btn pri">Add idea</button></form>
+  <div id="ideas"></div>
+  <p class="note">Ideas stay in this browser only. Vote up the ones that bug you most; "Build it" fills the Log today form.</p>
+</section>
+
+<section id="v-add" hidden>
+  <p class="note" style="margin-top:0">Fill this in, copy the line, and paste it at the top of the list in <code>data/tools.js</code>.</p>
+  <form class="gen" id="gen">
+    <label>Name<input id="g-name" required></label>
+    <label>Date built<input id="g-date" type="date"></label>
+    <label>Status<select id="g-status"><option>building</option><option>launched</option><option>idea</option></select></label>
+    <label>Repo URL<input id="g-repo" type="url" placeholder="https://github.com/…"></label>
+    <label>Live URL<input id="g-live" type="url"></label>
+    <label>Tags (comma separated)<input id="g-tags"></label>
+    <label style="grid-column:1/-1">One-line description<input id="g-desc"></label>
+  </form>
+  <div class="bar" style="margin-top:14px"><button class="btn pri" id="copy">Copy line</button><span class="note" id="copied" aria-live="polite"></span></div>
+  <pre id="out"></pre>
+</section>
+</div></main>
+
+<script src="data/tools.js"></script>
+<script>
+{
+const TOOLS=(window.TOOLS||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=ymd(new Date());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const RANK={idea:0,building:1,launched:2};
+const CHECK=['Repo pushed','README written','Works on phone','Live link up','Shared a post about it'];
+
+// streak: consecutive days with a real (non-example) build, ending today or yesterday
+const real=new Set(TOOLS.filter(t=>!t.example).map(t=>t.date));
+function streak(){let d=new Date();if(!real.has(ymd(d)))d.setDate(d.getDate()-1);let n=0;while(real.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n}
+function best(){const ds=[...real].sort();let b=0,c=0,p=null;for(const s of ds){const d=parse(s);c=p&&(d-p)/864e5===1?c+1:1;b=Math.max(b,c);p=d}return b}
+const S=streak();
+const count=s=>TOOLS.filter(t=>!t.example&&t.status===s).length;
+document.getElementById('stats').innerHTML=[
+ ['hot',S,'day streak'],['',TOOLS.filter(t=>!t.example).length,'tools'],['',count('launched'),'launched'],['',count('building'),'building']
+].map(([c,n,l])=>`<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join('');
+
+// tabs
+const views=['tools','calendar','ideas','add'];
+function show(v){if(!views.includes(v))v='tools';views.forEach(x=>document.getElementById('v-'+x).hidden=x!==v);
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));store.set('tab',v)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{history.replaceState(null,'','#'+b.dataset.v);show(b.dataset.v)});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+// tools grid with per-tool launch checklist
+const checks=store.get('checks',{});
+const q=document.getElementById('q'),fs=document.getElementById('fs');
+q.value=store.get('q','');fs.value=store.get('fs','');
+function renderTools(){
+ const term=q.value.trim().toLowerCase(),st=fs.value;store.set('q',q.value);store.set('fs',st);
+ const list=TOOLS.filter(t=>(!st||t.status===st)&&(!term||[t.name,t.desc,(t.tags||[]).join(' ')].join(' ').toLowerCase().includes(term)));
+ document.getElementById('grid').innerHTML=list.length?list.map((t,i)=>{
+  const id=t.date+'|'+t.name,done=checks[id]||[],pct=Math.round(done.length/CHECK.length*100),r=safeUrl(t.repo),l=safeUrl(t.live);
+  return `<article class="card ${t.example?'ex':''}">
+   <div class="meta"><span class="pill s-${esc(t.status)}">${esc(t.status)}</span><span>${esc(parse(t.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}))}</span>${(t.tags||[]).map(g=>`<span>#${esc(g)}</span>`).join('')}</div>
+   <h3>${esc(t.name)}</h3><p style="margin:0">${esc(t.desc)}</p>
+   <div class="links">${r?`<a href="${esc(r)}" target="_blank" rel="noopener">Repo</a>`:'<span class="note">No repo yet</span>'}${l?`<a href="${esc(l)}" target="_blank" rel="noopener">Live page</a>`:''}</div>
+   <div class="prog" title="Launch checklist ${pct}%"><i style="width:${pct}%"></i></div>
+   <details><summary>Launch checklist · ${done.length}/${CHECK.length}</summary><div class="chk">${CHECK.map((c,j)=>`<label><input type="checkbox" data-id="${esc(id)}" data-j="${j}" ${done.includes(j)?'checked':''}>${c}</label>`).join('')}</div></details>
+  </article>`}).join(''):'<p class="empty">No tools match. Clear the search or pick another status.</p>';
+}
+document.getElementById('grid').addEventListener('change',e=>{const c=e.target;if(!c.dataset.id)return;
+ const s=new Set(checks[c.dataset.id]||[]);c.checked?s.add(+c.dataset.j):s.delete(+c.dataset.j);checks[c.dataset.id]=[...s];store.set('checks',checks);
+ const open=c.closest('details');renderTools();});
+q.oninput=renderTools;fs.onchange=renderTools;
+
+// calendar
+const byDay={};TOOLS.forEach(t=>(byDay[t.date]=byDay[t.date]||[]).push(t));
+let cur=parse(TOOLS[0]?TOOLS[0].date:today);cur=new Date(cur.getFullYear(),cur.getMonth(),1);let sel=null;
+function renderCal(){
+ document.getElementById('mlabel').textContent=cur.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+ const first=new Date(cur),startDow=first.getDay(),n=new Date(cur.getFullYear(),cur.getMonth()+1,0).getDate();
+ let h=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="dow">${d}</div>`).join('');
+ for(let i=0;i<startDow;i++)h+='<div class="day out"></div>';
+ for(let d=1;d<=n;d++){const k=ymd(new Date(cur.getFullYear(),cur.getMonth(),d)),ts=byDay[k]||[];
+  const top=ts.reduce((a,t)=>RANK[t.status]>RANK[a]?t.status:a,ts.length?ts[0].status:'');
+  h+=`<button class="day ${top?'has-'+top:''} ${k===today?'today':''} ${k===sel?'sel':''}" data-k="${k}" aria-label="${k}${ts.length?', '+ts.length+' tool':''}"><span>${d}</span>${ts.length?`<small>${esc(ts[0].name)}</small>`:''}</button>`}
+ document.getElementById('days').innerHTML=h;
+}
+function pick(k){sel=k;renderCal();const ts=byDay[k]||[];
+ document.getElementById('dlabel').textContent=parse(k).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+ document.getElementById('dlist').innerHTML=ts.length?ts.map(t=>`<div style="margin-bottom:10px"><span class="pill s-${esc(t.status)}">${esc(t.status)}</span> <b style="color:var(--ink)">${esc(t.name)}</b><br>${esc(t.desc)}</div>`).join(''):(k===today?'Nothing logged yet today. Use Log today when it ships.':'No tool on this day.')}
+document.getElementById('days').onclick=e=>{const b=e.target.closest('[data-k]');if(b)pick(b.dataset.k)};
+document.getElementById('prev').onclick=()=>{cur.setMonth(cur.getMonth()-1);renderCal()};
+document.getElementById('next').onclick=()=>{cur.setMonth(cur.getMonth()+1);renderCal()};
+document.getElementById('streak').textContent=S;
+document.getElementById('streaknote').textContent=`Best run: ${best()} day${best()===1?'':'s'}. `+(real.has(today)?'Today is logged.':'Log a tool today to keep it going.');
+
+// ideas backlog
+let ideas=store.get('ideas',[{t:'Track how long each tool takes to build',v:2},{t:'Pick tomorrow\'s problem on the drive home',v:1}]);
+function renderIdeas(){ideas.sort((a,b)=>b.v-a.v);store.set('ideas',ideas);
+ document.getElementById('ideas').innerHTML=ideas.length?ideas.map((x,i)=>`<div class="idea-row"><div class="vote"><button data-a="up" data-i="${i}" aria-label="Vote up">▲</button>${x.v}</div><div>${esc(x.t)}<br><button class="btn" style="min-height:34px;margin-top:6px;font-size:13px" data-a="build" data-i="${i}">Build it</button></div><button class="x" data-a="del" data-i="${i}" aria-label="Delete idea">Remove</button></div>`).join(''):'<p class="empty">No ideas yet. Add the next problem that annoys you.</p>'}
+document.getElementById('ideaform').onsubmit=e=>{e.preventDefault();const v=document.getElementById('ideain');if(!v.value.trim())return;ideas.push({t:v.value.trim(),v:0});v.value='';renderIdeas()};
+document.getElementById('ideas').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i;
+ if(b.dataset.a==='up')ideas[i].v++;else if(b.dataset.a==='del')ideas.splice(i,1);else{document.getElementById('g-name').value=ideas[i].t;gen();history.replaceState(null,'','#add');show('add');return}
+ renderIdeas()};
+
+// entry generator
+const G=id=>document.getElementById('g-'+id);G('date').value=today;
+function gen(){const tags=G('tags').value.split(',').map(s=>s.trim()).filter(Boolean);
+ const o={name:G('name').value.trim()||'New tool',date:G('date').value||today,status:G('status').value,desc:G('desc').value.trim(),repo:G('repo').value.trim(),live:G('live').value.trim(),tags};
+ document.getElementById('out').textContent='  '+JSON.stringify(o).replace(/","/g,'", "').replace(/":/g,'": ')+','}
+document.getElementById('gen').oninput=gen;
+document.getElementById('copy').onclick=async()=>{const m=document.getElementById('copied');try{await navigator.clipboard.writeText(document.getElementById('out').textContent);m.textContent='Copied.'}catch(e){m.textContent='Copy was blocked here. Select the line and copy it by hand.'}};
+
+renderTools();renderCal();renderIdeas();gen();
+if(real.has(today)||byDay[today])pick(today);
+show(location.hash.slice(1)||store.get('tab','tools'));
+}
+</script>
+</body>
+</html>
