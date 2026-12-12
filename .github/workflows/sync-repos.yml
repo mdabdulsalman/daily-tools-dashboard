@@ -1,0 +1,51 @@
+name: Sync new repos to the dashboard
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # every 6 hours, at 17 minutes past
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: sync-repos
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Add new public repos to data/tools.js
+        id: sync
+        run: node .github/scripts/sync-repos.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Commit and push if anything changed
+        id: commit
+        run: |
+          if git diff --quiet -- data/tools.js; then
+            echo "Nothing new."
+            exit 0
+          fi
+          git config user.name "mdabdulsalman"
+          git config user.email "143761075+mdabdulsalman@users.noreply.github.com"
+          git add data/tools.js
+          git commit -m "Add new repos to the dashboard: ${{ steps.sync.outputs.added }}"
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild the live site
+        if: steps.commit.outputs.pushed == 'true'
+        continue-on-error: true
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
