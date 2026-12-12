@@ -1,5 +1,7 @@
 # Daily tools dashboard
 
+**Live site:** [mdabdulsalman.github.io/daily-tools-dashboard](https://mdabdulsalman.github.io/daily-tools-dashboard/)
+
 A home for the one-tool-a-day habit: every small tool I build, the day I built it, and what's next.
 Plain HTML, CSS and JS. No build step, no server, no secrets.
 
